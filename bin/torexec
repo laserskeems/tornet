@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+
+set -o nounset -o pipefail -o errexit
+
+# ALWAYS SOURCE THIS
+# DO NOT OPTIMIZE
+# If optmized out after setuid it could be used for privilege escalation
+# since config variable for elevation command could be overridden in user environment.
+#
+# shellcheck source=SCRIPTDIR/../libexec/common.bash
+. /usr/local/libexec/tornet/common.bash
+
+exec_cmd() {
+	if [ $# -eq 0 ]; then
+		if [ -t 0 ]; then
+			exec bash
+		else
+			die "no command specified"
+		fi
+	else
+		exec -- "$@"
+	fi
+}
+
+if [ -n "${TOREXEC_CALL_EXEC-}" ]; then
+	unset TOREXEC_CALL_EXEC
+	t="$1"
+	shift 1 || exit 1
+	if [ -n "$t" ]; then
+		# shellcheck disable=SC1090
+		. "${t:?}"
+		rm -f -- "${t:?}"
+	fi
+
+	exec_cmd "$@"
+fi
+
+tornet_source_hook() {
+	if [ ! -d "/etc/tornet/torexec-hooks.d" ]; then
+		return 0
+	fi
+
+	local f
+	while read -r f; do
+		# don't let them write to stdout
+		# tor-exec may be called from a script
+		#
+		# shellcheck disable=SC1090
+		. "$f" >&2
+	done < <(find -L "/etc/tornet/torexec-hooks.d/${1}" -mindepth 1 -maxdepth 1 -type f -executable)
+	
+	return 0
+}
+
+elevate_exec() {
+	case "$TORNET_CONFIG_ELEVATE" in
+	('sudo')
+		exec sudo -- "$@"
+		;;
+	('doas')
+		exec doas -- "$@"
+		;;
+	('su')
+		exec su -c exec -- "$(printf '%q ' "$@")"
+		;;
+	(*)
+		exec die "cannot find command to elevate to root"
+		;;
+	esac
+	exit 1
+}
+
+TOREXEC_PROG="$(realpath -s -- "${BASH_SOURCE[0]:?}")" || exit 1
+export TOREXEC_PROG
+
+if [ -z "${TOREXEC_EARLY_DONE+x}" ]; then
+	if ip l show dev tornet-inner >/dev/null 2>&1; then
+		exec_cmd "$@"
+	fi
+
+	GETMYENV="$(mktemp)" || exit 1
+	# prevent priv-esc from user scripts setting $TORNET_CONFIG_ELEVATE or $USER
+	# also don't want to pollute the environment
+	# it's considered that any scripts in hooks are trusted anyways.  better be safe though.
+	(
+		tornet_source_hook env
+		export -p > "$GETMYENV"
+	)
+	export GETMYENV
+	export TOREXEC_EARLY_DONE=1
+
+	if [ $EUID -ne 0 ]; then
+		elevate_exec "$TOREXEC_PROG" "$@"
+	fi
+fi
+
+user_var=''
+
+# I debated about using a variable passed from previous
+# exec to determine whether we elevated
+# but that's probably a bad idea since the user
+# might be able to call this script as sudo and pass that
+# var.  Then the script would think we were already running as root - which is baad.
+# so the most sensible thing to check is the config-specified elevator command
+# and since in those programs it is protected, it should be safe to determine
+# whether elevation happened based on that.
+# It may be possible for a user who does not have nopassword perms for root
+# to call this script from a different elevator.
+# but that is considered a user misconfiguration.
+# we could potentially look at the ppid setuid to double check whether another
+# elevator was called but I think that might break some things.
+case "$TORNET_CONFIG_ELEVATE" in
+('sudo') user_var=SUDO_USER ;;
+('doas') user_var=DOAS_USER ;;
+('su') user_var=USER ;;
+esac
+declare -a cmd_runuser=()
+if eval "[ -n \"\${${user_var}+x}\" ]"; then
+	eval user_value=\"\$$user_var\"
+	# shellcheck disable=SC2154
+	cmd_runuser=("runuser" "-u" "$user_value" "--")
+fi
+
+exec nsenter --mount=/run/tornet/ns/mount --uts=/run/tornet/ns/uts --net=/run/tornet/ns/net --wd="$PWD" -- "${cmd_runuser[@]}" /usr/bin/env -i TOREXEC_CALL_EXEC=1 "${TOREXEC_PROG}" "$GETMYENV" "$@"

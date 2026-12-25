@@ -1,0 +1,5 @@
+GIT_CONFIG_COUNT=$((${GIT_CONFIG_COUNT:--1} + 1))
+eval export GIT_CONFIG_KEY_${GIT_CONFIG_COUNT}='protocol.http.allow' GIT_CONFIG_VALUE_${GIT_CONFIG_COUNT}='never'
+GIT_CONFIG_COUNT=$((${GIT_CONFIG_COUNT:--1} + 1))
+eval export GIT_CONFIG_KEY_${GIT_CONFIG_COUNT}='protocol.git.allow' GIT_CONFIG_VALUE_${GIT_CONFIG_COUNT}='never'
+export GIT_CONFIG_COUNT
