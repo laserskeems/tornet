@@ -1,6 +1,6 @@
 IFS= read -d '' -r rand_string < <(
     set +o errexit
-    tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32
+    stdbuf -i0 -o0 tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32
     declare -a status=( "${PIPESTATUS[@]}" )
     set -o errexit
     if [ "${status[0]}" = '141' ]; then
