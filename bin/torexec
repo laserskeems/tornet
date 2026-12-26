@@ -40,14 +40,18 @@ tornet_source_hook() {
 		return 0
 	fi
 
-	local f
-	while read -r f; do
+	local hook
+	hook=''
+	trap 'die "hook $hook returned exit failure. refusing to continue."' EXIT
+	while read -r hook; do
 		# don't let them write to stdout
 		# tor-exec may be called from a script
 		#
 		# shellcheck disable=SC1090
-		. "$f" >&2
+		. "$hook" >&2
+		set -o pipefail -o errexit -o nounset
 	done < <(find -L "/etc/tornet/torexec-hooks.d/${1}" -mindepth 1 -maxdepth 1 -type f -executable)
+	trap - EXIT
 	
 	return 0
 }
@@ -86,6 +90,10 @@ if [ -z "${TOREXEC_EARLY_DONE+x}" ]; then
 		tornet_source_hook env
 		export -p > "$GETMYENV"
 	)
+	# shellcheck disable=SC2181
+	if [ $? -ne 0 ]; then
+		exit 1
+	fi
 	export GETMYENV
 	export TOREXEC_EARLY_DONE=1
 
