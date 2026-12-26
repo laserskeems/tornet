@@ -52,7 +52,7 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_NET_BIND_SERVICE CAP
 ```
 
 ### Installing
-`make install`
+`make install` as root
 
 see `make help` for more usage.
 
