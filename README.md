@@ -82,7 +82,7 @@ Add system firewall rules if you don't want software in the tornet namespace to 
 ### Known issues / TODO
 Quite a few in individual files: `grep -r TODO`.
 - As previously mentioned, ability to specify ports for TPROXY.
-- Unless you logged into the root account you can't run the script as root as it will try to always set-uid back to user who invoked sudo/doas/etc.
+- Unless you logged into the root account you can't run the script as root as it will try to always set-uid back to user who invoked sudo/doas/su.
   + I believe this would only be fixable using sudo reading `$SUDO_COMMAND`.  I could also just make `torexec` a setuid binary.
 
 
