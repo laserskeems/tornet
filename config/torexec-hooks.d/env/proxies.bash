@@ -1,4 +1,20 @@
-IFS= read -r rand_string < <(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)
+IFS= read -d '' -r rand_string < <(
+    set +o errexit
+    tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32
+    declare -a status=( "${PIPESTATUS[@]}" )
+    set -o errexit
+    if [ "${status[0]}" = '141' ]; then
+        status[0]='0'
+    fi
+    for ecode in "${status[@]}"; do
+        # shellcheck disable=SC2086
+        if [ $ecode -ne 0 ]; then
+            exit 0
+        fi
+    done
+
+    printf '\0'
+)
 
 user="${rand_string:0:16}"
 pass="${rand_string:16:16}"
