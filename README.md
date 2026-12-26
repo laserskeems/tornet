@@ -56,6 +56,8 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_NET_BIND_SERVICE CAP
 
 see `make help` for more usage.
 
+If not using `sudo`, change `TORNET_CONFIG_ELEVATE` in `/etc/tornet/tornet.conf`.
+
 ### Usage
 `tornet up` - sets up the namespace, links, routes, and firewall rules.<br>
 `tornet down` - brings everything down.
