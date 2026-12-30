@@ -23,7 +23,7 @@ error() {
 	if [ $# -eq 0 ]; then
 		return 0
 	fi
-	print "${0}: ${1}" >&2
+	print "$(basename -- "$0"): ${1}" >&2
 	shift
 	if [ $# -gt 1 ]; then
 		print "$@"
