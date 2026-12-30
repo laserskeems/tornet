@@ -524,6 +524,15 @@ table ip tornet {
 	}
 }
 EOF
+
+	local family
+	for family in ipv4 ipv6; do
+	    nft -j list set inet tornet "no-tproxy-outbound-${family}" | jq -r '.nftables[1].set.elem[] |
+  if type == "string" then .
+  elif has("prefix") then "\(.prefix.addr)/\(.prefix.len)"
+  else empty
+  end'
+	done > "/run/tornet/noproxy_outbound"
 }
 
 firewall_down() {
