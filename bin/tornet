@@ -194,11 +194,11 @@ ns_down() {
 	set +o errexit
 
 	local ecode=0
-	if [ -e /var/run/tornet/ns ]; then
-		umount_ns_if_exists /var/run/tornet/ns/mount || ecode=1
-		umount_ns_if_exists /var/run/tornet/ns/uts || ecode=1
-		umount_ns_if_exists /var/run/tornet/ns || ecode=1
-		rm -rf /var/run/tornet/ns || ecode=1
+	if [ -e /run/tornet/ns ]; then
+		umount_ns_if_exists /run/tornet/ns/mount || ecode=1
+		umount_ns_if_exists /run/tornet/ns/uts || ecode=1
+		umount_ns_if_exists /run/tornet/ns || ecode=1
+		rm -rf /run/tornet/ns || ecode=1
 	fi
 
 	if ip_netns_exists tornet; then
@@ -560,9 +560,9 @@ down() {
 	return 0
 }
 
-mkdir -p /var/run/tornet
+mkdir -p /run/tornet
 
-exec 3</var/run/tornet
+exec 3</run/tornet
 flock 3
 
 # TODO: like actually have a help function.  Same for torexec.
