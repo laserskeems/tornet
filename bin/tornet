@@ -3,10 +3,87 @@
 # I'm sorry you have to read this.  I will make it more readable eventually.
 # Hey! it used to be alot worse!
 
+# $1 = output map
+# $2 = input aarray
+convert_to_map() {
+	local -n out=$1
+	local -n in=$2
+	local v
+	for v in "${in[@]}"; do
+		# shellcheck disable=SC2034
+		out["$v"]=1
+	done
+}
+
+# $1 = output map
+vars_map() {
+	local -a vars_tmp=()
+	# shellcheck disable=SC2034
+	mapfile -t vars_tmp < <(compgen -A variable)
+	convert_to_map "$1" vars_tmp
+}
+declare -g -A startup_vars=()
+vars_map startup_vars
+
 # shellcheck source=SCRIPTDIR/../libexec/common.bash
 . /usr/local/libexec/tornet/common.bash
 
 set -o errexit -o pipefail
+
+subproc_vars() {
+	local -A vars=()
+	vars_map vars
+	local var
+	for var in "${!startup_vars[@]}" var vars; do
+		if [ -n "${vars["$var"]+x}" ]; then
+			unset 'vars[$var]'
+		fi
+	done
+	declare -p "${!vars[@]}"
+	declare -f
+}
+
+# $1 = ref args array
+# $2 = ref non-args array
+# ${3..} = input..
+collect_args() {
+	local -n ref_args=$1
+	local -n ref_non_args=$2
+	shift 2 || return 1
+
+	while [ $# -ne 0 ]; do
+		case "$1" in
+		(--)
+			shift 1
+			break
+			;;
+		(-*)
+			ref_args+=( "$1" )
+			shift 1
+			;;
+		(*)
+			break
+			;;
+		esac
+	done
+	ref_non_args+=("$@")
+	return 0
+}
+
+ip_rule_exists() {
+	local -
+	set +o errexit
+
+	local -a args=()
+	local -a non_args=()
+	collect_args args non_args "$@"
+	ip "${args[@]}" rule show "${non_args[@]}" | grep . >/dev/null
+	local -a status=( "${PIPESTATUS[@]}" )
+	if [ "${status[0]}" -ne 0 ]; then
+		die
+	fi
+	return "${status[1]}"
+}
 
 rules_up() {
 	ip rule add fwmark "$TORNET_CONFIG_FWMARK" lookup "$TORNET_CONFIG_RT_TABLE"
@@ -19,11 +96,18 @@ rules_up() {
 rules_down() {
 	local -
 	set +o errexit
-	ip rule delete lookup "$TORNET_CONFIG_RT_TABLE"
-	ip -6 rule delete lookup "$TORNET_CONFIG_RT_TABLE"
+
+	local ecode=0
+	while ip_rule_exists lookup "$TORNET_CONFIG_RT_TABLE"; do
+		ip rule delete lookup "$TORNET_CONFIG_RT_TABLE" || ecode=1
+	done
+	while ip_rule_exists -6 lookup "$TORNET_CONFIG_RT_TABLE"; do
+		ip -6 rule delete lookup "$TORNET_CONFIG_RT_TABLE" || ecode=1
+	done
 	
-	ip route flush dev lo table "$TORNET_CONFIG_RT_TABLE"
-	ip -6 route flush dev lo table "$TORNET_CONFIG_RT_TABLE"
+	ip route flush dev lo table "$TORNET_CONFIG_RT_TABLE" || ecode=1
+	ip -6 route flush dev lo table "$TORNET_CONFIG_RT_TABLE" || ecode=1
+	return $ecode
 }
 
 ns_up() {
@@ -55,16 +139,75 @@ ns_up() {
 	ip netns exec tornet ip l set dev lo up
 }
 
+umount_ns_if_exists() {
+	local -
+	set +o errexit
+
+	if [ ! -e "$1" ]; then
+		return 0
+	fi
+
+	while mountpoint -q -- "$1"; do
+		umount -q -l -- "$1" || return 1
+	done
+
+	return 0
+}
+
+ip_link_exists() {
+	local -
+	set +o errexit
+
+	local link output_err
+
+	link="$1"
+
+	if ! output_err="$(ip link show dev "$link" 2>&1 >/dev/null)"; then
+		case "$output_err" in
+		("Device \""*"\" does not exist.")
+			return 1
+			;;
+		(*)
+			printf '%s\n' "$output_err" >&2
+			die
+			;;
+		esac
+	fi
+	return 0
+}
+
+ip_netns_exists() {
+	local target_ns="$1"
+
+	local nsname
+	while read -r nsname; do
+		nsname="${nsname% (id:*}"
+		if [ "$nsname" = "$target_ns" ]; then
+			return 0
+		fi
+	done < <(ip netns list)
+	return 1
+}
+
 ns_down() {
 	local -
 	set +o errexit
-	umount -q -l /var/run/tornet/ns/mount
-	umount -q -l /var/run/tornet/ns/uts
-	umount -q -l /var/run/tornet/ns
-	rm -rf /var/run/tornet/ns
-	
-	ip l del "$TORNET_CONFIG_IFNAME_HOST"
-	ip netns del tornet
+
+	local ecode=0
+	if [ -e /var/run/tornet/ns ]; then
+		umount_ns_if_exists /var/run/tornet/ns/mount || ecode=1
+		umount_ns_if_exists /var/run/tornet/ns/uts || ecode=1
+		umount_ns_if_exists /var/run/tornet/ns || ecode=1
+		rm -rf /var/run/tornet/ns || ecode=1
+	fi
+
+	if ip_netns_exists tornet; then
+		if ip_link_exists "$TORNET_CONFIG_IFNAME_HOST"; then
+			ip l del "$TORNET_CONFIG_IFNAME_HOST" || ecode=1
+		fi
+		ip netns del tornet || ecode=1
+	fi
+	return $ecode
 }
 
 firewall_up() {
@@ -346,8 +489,6 @@ EOF
 }
 
 firewall_down() {
-	local -
-	set +o errexit
 	nft -f - <<- EOF
 	table inet tornet
 	delete table inet tornet
@@ -373,8 +514,21 @@ links_up() {
 links_down() {
 	local -
 	set +o errexit
-	ip link set dev "$TORNET_CONFIG_IFNAME_HOST" down
-	ip netns exec tornet ip link set dev "${TORNET_CONFIG_IFNAME_NS}" down
+
+	local ecode=0
+	if ip_link_exists "$TORNET_CONFIG_IFNAME_HOST"; then
+		ip link set dev "$TORNET_CONFIG_IFNAME_HOST" down || ecode=1
+	fi
+	if ip_netns_exists tornet; then
+		ip netns exec tornet bash - <<EOF || ecode=1
+$(subproc_vars)
+if ip_link_exists "\${TORNET_CONFIG_IFNAME_NS}"; then
+	ip l set dev "\$TORNET_CONFIG_IFNAME_NS" down || exit 1
+fi
+exit 0
+EOF
+	fi
+	return $ecode
 }
 
 routes_up() {
@@ -395,10 +549,14 @@ up() {
 }
 
 down() {
-	links_down ||:
-	ns_down ||:
-	rules_down ||:
-	firewall_down ||:
+	local -
+	set +o errexit
+
+	local ecode=0
+	links_down || ecode=1
+	ns_down || ecode=1
+	rules_down || ecode=1
+	firewall_down || ecode=1
 	return 0
 }
 
