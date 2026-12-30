@@ -248,7 +248,7 @@ ns_down() {
 	return $ecode
 }
 
-firewall_up() {
+reload_firewall() {
 	# shellcheck source=SCRIPTDIR/../libexec/firewall.bash
 	( . /usr/local/libexec/tornet/firewall.bash )
 }
@@ -307,7 +307,7 @@ routes_up() {
 up() {
 	ns_up
 	rules_up
-	firewall_up
+	reload_firewall
 	addrs_up
 	links_up
 	routes_up
@@ -336,5 +336,11 @@ flock 3
 case "$1" in
 ('up') shift; up "$@"; exit ;;
 ('down') shift; down "$@"; exit ;;
+('reload')
+	case "$2" in
+	('firewall') reload_firewall; exit ;;
+	(*) exit 1 ;;
+	esac
+	;;
 (*) exit 1 ;;
 esac

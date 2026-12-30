@@ -296,4 +296,5 @@ for family in ipv4 ipv6; do
   elif has("prefix") then "\(.prefix.addr)/\(.prefix.len)"
   else empty
   end'
-done > "/run/tornet/noproxy_outbound"
+done > "/run/tornet/noproxy_outbound.tmp"
+mv -- "/run/tornet/noproxy_outbound.tmp" "/run/tornet/noproxy_outbound"
