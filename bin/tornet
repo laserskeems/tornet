@@ -405,7 +405,7 @@ down() {
 # TODO: like actually have a help function.  Same for torexec.
 # TODO: add individual reload commands for things like firewall.  Shouldn't be too hard.
 case "$1" in
-('up') shift; up "$@"; exit 0 ;;
-('down') shift; down "$@"; exit 0 ;;
+('up') shift; up "$@"; exit ;;
+('down') shift; down "$@"; exit ;;
 (*) exit 1 ;;
 esac
