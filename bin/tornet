@@ -560,6 +560,11 @@ down() {
 	return 0
 }
 
+mkdir -p /var/run/tornet
+
+exec 3</var/run/tornet
+flock 3
+
 # TODO: like actually have a help function.  Same for torexec.
 # TODO: add individual reload commands for things like firewall.  Shouldn't be too hard.
 case "$1" in
