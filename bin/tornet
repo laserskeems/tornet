@@ -542,6 +542,7 @@ firewall_down() {
 	table ip tornet
 	delete table ip tornet
 	EOF
+	rm -f -- /run/tornet/noproxy_outbound
 }
 
 addrs_up() {
