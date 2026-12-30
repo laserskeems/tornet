@@ -48,3 +48,7 @@ fi
 if [ "$TORNET_CONFIG_IFNAME_HOST" = "$TORNET_CONFIG_IFNAME_NS" ]; then
 	die "TORNET_CONFIG_IFNAME_HOST and TORNET_CONFIG_IFNAME_NS must not be the same."
 fi
+
+# strip FQDN to prevent leaks
+declare -g TORNET_HOST_HOSTNAME="${HOSTNAME%%.*}"
+declare -g TORNET_NS_HOSTNAME="${TORNET_HOST_HOSTNAME}-tornet"

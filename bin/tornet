@@ -140,16 +140,35 @@ ns_up() {
 	unshare --mount=/run/tornet/ns/mount --uts=/run/tornet/ns/uts <<-EOF
 	set -o pipefail -o nounset -o errexit
 	
-	hostname "\$(hostname)-tornet"
-	
-	T="\$(mktemp)"
-	trap 'rm -f -- "\${T:?}"' EXIT
+	T="\$(mktemp -d)"
+	trap 'rm -rf -- "\${T:?}"' EXIT
 	trap 'exit 1' INT TERM HUP
-	chmod 444 -- "\$T"
-	cat > "\$T" <<-EOF1
+
+	cat > "\${T}/hostname" <<-EOF1
+${TORNET_NS_HOSTNAME}
+	EOF1
+	chmod 444 -- "\${T}/hostname"
+	mount --bind -- "\${T}/hostname" /etc/hostname
+	hostname "${TORNET_NS_HOSTNAME}"
+
+	column -t -L -d > "\${T}/hosts" <<-EOF1
+	127.0.0.1 localhost
+	::1 localhost ip6-localhost ip6-loopback
+
+	${TORNET_CONFIG_IP_HOST} ${TORNET_HOST_HOSTNAME}
+	${TORNET_CONFIG_IP6_HOST} ${TORNET_HOST_HOSTNAME}
+
+	${TORNET_CONFIG_IP_NS} ${TORNET_NS_HOSTNAME}
+	${TORNET_CONFIG_IP6_NS} ${TORNET_NS_HOSTNAME}
+	EOF1
+	chmod 444 -- "\${T}/hosts"
+	mount --bind -- "\${T}/hosts" /etc/hosts
+
+	cat > "\${T}/resolv.conf" <<-EOF1
 	nameserver ${TORNET_CONFIG_IP_HOST}
 	EOF1
-	mount --bind -- "\$T" /etc/resolv.conf
+	chmod 444 -- "\${T}/resolv.conf"
+	mount --bind -- "\${T}/resolv.conf" /etc/resolv.conf
 	
 	exit 0
 	EOF
