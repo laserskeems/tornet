@@ -20,6 +20,8 @@
 # I'm sorry you have to read this.  I will make it more readable eventually.
 # Hey! it used to be alot worse!
 
+set -o errexit -o pipefail -o nounset
+
 # $1 = output map
 # $2 = input aarray
 convert_to_map() {
@@ -45,7 +47,7 @@ vars_map startup_vars
 # shellcheck source=SCRIPTDIR/../libexec/common.bash
 . /usr/local/libexec/tornet/common.bash
 
-set -o errexit -o pipefail
+set +o nounset
 
 subproc_vars() {
 	local -A vars=()
