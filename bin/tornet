@@ -17,13 +17,13 @@ rules_up() {
 }
 
 rules_down() {
-{
-	ip rule delete lookup "$TORNET_CONFIG_RT_TABLE" 2>/dev/null ||:
-	ip -6 rule delete lookup "$TORNET_CONFIG_RT_TABLE" 2>/dev/null ||:
+	local -
+	set +o errexit
+	ip rule delete lookup "$TORNET_CONFIG_RT_TABLE"
+	ip -6 rule delete lookup "$TORNET_CONFIG_RT_TABLE"
 	
-	ip route flush dev lo table "$TORNET_CONFIG_RT_TABLE" ||:
-	ip -6 route flush dev lo table "$TORNET_CONFIG_RT_TABLE" ||:
-} 2>/dev/null
+	ip route flush dev lo table "$TORNET_CONFIG_RT_TABLE"
+	ip -6 route flush dev lo table "$TORNET_CONFIG_RT_TABLE"
 }
 
 ns_up() {
@@ -56,15 +56,15 @@ ns_up() {
 }
 
 ns_down() {
-{
-	umount -q -l /var/run/tornet/ns/mount ||:
-	umount -q -l /var/run/tornet/ns/uts ||:
-	umount -q -l /var/run/tornet/ns ||:
-	rm -rf /var/run/tornet/ns ||:
+	local -
+	set +o errexit
+	umount -q -l /var/run/tornet/ns/mount
+	umount -q -l /var/run/tornet/ns/uts
+	umount -q -l /var/run/tornet/ns
+	rm -rf /var/run/tornet/ns
 	
-	ip l del "$TORNET_CONFIG_IFNAME_HOST" ||:
-	ip netns del tornet ||:
-} 2>/dev/null
+	ip l del "$TORNET_CONFIG_IFNAME_HOST"
+	ip netns del tornet
 }
 
 firewall_up() {
@@ -346,7 +346,9 @@ EOF
 }
 
 firewall_down() {
-	nft -f - <<- EOF ||:
+	local -
+	set +o errexit
+	nft -f - <<- EOF
 	table inet tornet
 	delete table inet tornet
 	table ip tornet
@@ -369,6 +371,8 @@ links_up() {
 }
 
 links_down() {
+	local -
+	set +o errexit
 	ip link set dev "$TORNET_CONFIG_IFNAME_HOST" down
 	ip netns exec tornet ip link set dev "${TORNET_CONFIG_IFNAME_NS}" down
 }
@@ -391,10 +395,10 @@ up() {
 }
 
 down() {
-	links_down
-	ns_down
-	rules_down
-	firewall_down
+	links_down ||:
+	ns_down ||:
+	rules_down ||:
+	firewall_down ||:
 	return 0
 }
 
