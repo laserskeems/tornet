@@ -37,7 +37,7 @@ SocksPort 0.0.0.0:9065 IPv6Traffic PreferIPv6 KeepAliveIsolateSOCKSAuth IsolateD
 
 Feel free to change listening addresses to the host namespace's IP in [tornet.conf](config/tornet.conf)
 
-GNU coreutils, `nft`, `nftables (kernel modules)`, `bash`, and `iproute2`.  `sudo`, `doas`, or `su`.  Probably a bunch of other crap I've forgotten to name.  - Works on my system!
+GNU coreutils, `nft`, `nftables (kernel modules)`, `bash`, `iproute2`, and `jq`.  `sudo`, `doas`, or `su`.  Probably a bunch of other crap I've forgotten to name.  - Works on my system!
 
 It is intended that you make a nopassword override for the torexec script.  Change `TORNET_CONFIG_ELEVATE` to the command used for privilege escalation.  `torexec` will try to escalate privileges itself, then will set-uid back to the user that invoked it.
 
