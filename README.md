@@ -60,7 +60,7 @@ If not using `sudo`, change `TORNET_CONFIG_ELEVATE` in `/etc/tornet/tornet.conf`
 
 ### Usage
 `tornet up` - sets up the namespace, links, routes, and firewall rules.<br>
-`tornet down` - brings everything down.
+`tornet down` - brings everything down.<br>
 `tornet reload firewall` - atomically reloads firewall rules.
 
 Once the network is up, run
