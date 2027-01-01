@@ -30,7 +30,9 @@ set -o nounset -o pipefail -o errexit
 exec_cmd() {
 	if [ $# -eq 0 ]; then
 		if [ -t 0 ]; then
-			exec bash
+			local user_shell
+			user_shell="$(getent passwd "$USER" | awk -F: '{print $7}')"
+			exec -- "$user_shell"
 		else
 			die "no command specified"
 		fi
